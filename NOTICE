@@ -3,3 +3,6 @@ Copyright 2026 Larry Mitchell
 
 The glTF reader was extracted from MeshForge, licensed under Apache License 2.0.
 Khronos sample assets retain the attribution and licenses in each fixture directory.
+
+The index and vertex codecs are derived from meshoptimizer v1.0 by Arseny Kapoulkine,
+distributed under the MIT license. The license is included in the codec JAR.
