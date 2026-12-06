@@ -24,39 +24,33 @@ final class GltfBufferOps {
     record GlbDocument(String json, byte[] binChunk) {
     }
 
-    static void checkExtensions(Map<String, Object> root, List<Map<String, Object>> views) throws IOException {
+    static void checkExtensions(Map<String, Object> root) throws IOException {
         for (String field : List.of("extensionsRequired", "extensionsUsed")) {
             if (!(root.getOrDefault(field, List.of()) instanceof List<?> names)) throw new IOException("Expected array for " + field);
             for (Object name : names) {
-                rejectMeshopt(name);
-                if (field.equals("extensionsRequired") && !"KHR_mesh_quantization".equals(name))
+                if (field.equals("extensionsRequired") && !"KHR_mesh_quantization".equals(name) && !MeshoptView.supported(name))
                     throw new IOException("Unsupported required extension " + name);
             }
         }
-        for (var view : views) {
-            if (view.containsKey("extensions")) {
-                for (String name : Fields.asObject(view.get("extensions"), "bufferView.extensions").keySet()) rejectMeshopt(name);
-            }
-        }
     }
 
-    private static void rejectMeshopt(Object name) throws IOException {
-        if ("KHR_meshopt_compression".equals(name) || "EXT_meshopt_compression".equals(name)) {
-            throw new IOException("meshopt compression is not supported yet");
-        }
-    }
-
-    static List<byte[]> decodeBuffers(Map<String, Object> root, ResourceResolver resolver, byte[] embeddedBin, GltfLimits options) throws IOException {
+    static List<GltfBuffer> decodeBuffers(Map<String, Object> root, ResourceResolver resolver, byte[] embeddedBin, GltfLimits options) throws IOException {
         var buffers = Fields.listOfObjects(root.getOrDefault("buffers", List.of()), "buffers");
-        List<byte[]> out = new ArrayList<>(buffers.size());
+        List<GltfBuffer> out = new ArrayList<>(buffers.size());
         long total = 0;
+        boolean required = root.get("extensionsRequired") instanceof List<?> names && names.stream().anyMatch(MeshoptView::supported);
         for (var buffer : buffers) {
-            if (buffer.containsKey("extensions")) {
-                for (String name : Fields.asObject(buffer.get("extensions"), "buffer.extensions").keySet()) rejectMeshopt(name);
-            }
             int length = options.arrayLength(Fields.requiredInt(buffer, "byteLength"), "buffer");
             total += length;
             if (total > options.maxDecodedBytes()) throw new IOException("Buffers exceed decoded byte limit");
+            var ext = MeshoptView.extension(buffer);
+            boolean fallback = ext != null && Boolean.TRUE.equals(ext.get("fallback"));
+            boolean embedded = out.isEmpty() && embeddedBin != null;
+            if (fallback || (!embedded && !buffer.containsKey("uri") && required)) {
+                if (!required && !buffer.containsKey("uri")) throw new IOException("Missing optional fallback buffer URI");
+                out.add(new GltfBuffer(length, null));
+                continue;
+            }
             byte[] bytes;
             if (!buffer.containsKey("uri")) {
                 if (!out.isEmpty() || embeddedBin == null || embeddedBin.length < length || embeddedBin.length - length > 3)
@@ -79,22 +73,9 @@ final class GltfBufferOps {
                 }
             }
             if (bytes.length != length) throw new IOException("Buffer byteLength mismatch");
-            out.add(bytes);
+            out.add(new GltfBuffer(length, bytes));
         }
         return out;
-    }
-
-    static GltfAccessorOps.ViewData resolveViewData(List<Map<String, Object>> views, List<byte[]> buffers,
-                                                    int index) throws IOException {
-        if (index < 0 || index >= views.size()) throw new IOException("Invalid bufferView index " + index);
-        var view = views.get(index);
-        byte[] source = bufferAt(buffers, Fields.requiredInt(view, "buffer"));
-        int offset = Fields.numberAsInt(view.get("byteOffset"), "byteOffset", 0);
-        int length = Fields.requiredInt(view, "byteLength");
-        checkViewRange(source.length, offset, length);
-        int stride = Fields.numberAsInt(view.get("byteStride"), "byteStride", 0);
-        if (stride < 0) throw new IOException("Invalid bufferView stride");
-        return new GltfAccessorOps.ViewData(source, offset, length, stride);
     }
 
     static void checkViewRange(int available, int offset, int length) throws IOException {
@@ -150,7 +131,7 @@ final class GltfBufferOps {
         return new String(jsonChunk, 0, end, StandardCharsets.UTF_8);
     }
 
-    static byte[] bufferAt(List<byte[]> buffers, int index) throws IOException {
+    static GltfBuffer bufferAt(List<GltfBuffer> buffers, int index) throws IOException {
         if (index < 0 || index >= buffers.size()) {
             throw new IOException("buffer index out of range: " + index);
         }

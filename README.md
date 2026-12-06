@@ -25,6 +25,7 @@ and the reader closes streams opened by the resolver.
 **Reads:**
 - glTF JSON and binary GLB containers.
 - Buffers embedded in a GLB, in `data:` URIs, or in external files located through a resolver.
+- Compressed buffer views using `EXT_meshopt_compression` and `KHR_meshopt_compression`.
 - Accessors, including sparse, normalized and quantized data (`KHR_mesh_quantization`).
 - Nodes, scenes, meshes, skins, animations and materials, as typed read-only views.
 
@@ -35,8 +36,7 @@ and the reader closes streams opened by the resolver.
 - Decoded sizes are capped by configurable limits.
 - Required extensions it does not support are rejected with a clear error.
 
-**Planned:** meshoptimizer (`EXT_meshopt_compression`, `KHR_meshopt_compression`) and Draco
-decompression.
+**Planned:** Draco decompression.
 
 **Not in scope:**
 
@@ -46,6 +46,13 @@ decompression.
 | Animation playback | Animis |
 | Image decoding and texture compression | DynamisTexture (planned) |
 | Rendering | the Dynamis renderer |
+
+## Meshoptimizer codec
+
+The bundle includes the zero-dependency Java module `org.dynamisengine.meshopt.codec` in
+`org.dynamisengine:dynamis-meshopt-codec`. Its public entry points are `MeshoptCodec.encode`,
+`MeshoptCodec.decode` and `MeshoptFilter`. Triangle streams can rotate the first vertex of each
+triangle while preserving winding. Index sequences preserve element order. All buffers use little-endian byte order.
 
 ## Coordinates
 

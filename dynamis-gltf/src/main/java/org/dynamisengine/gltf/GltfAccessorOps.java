@@ -24,8 +24,7 @@ final class GltfAccessorOps {
 
     static GltfAccessor readAccessor(
         List<Map<String, Object>> accessors,
-        List<Map<String, Object>> bufferViews,
-        List<byte[]> buffers,
+        List<ViewData> bufferViews,
         int accessorIndex,
         GltfLimits options, long[] sparseBudget
     ) throws IOException {
@@ -56,7 +55,7 @@ final class GltfAccessorOps {
         int packedStride = columns * columnStride;
         int elementBytes = (columns - 1) * columnStride + rows * compSize;
         int length = options.arrayLength((long) count * packedStride, "accessor bytes");
-        ViewData viewData = viewIndex == null ? null : GltfBufferOps.resolveViewData(bufferViews, buffers, viewIndex);
+        ViewData viewData = viewIndex == null ? null : viewAt(bufferViews, viewIndex);
         if (viewData == null && accessorByteOffset != 0) {
             throw new IOException("Accessor without bufferView has a byteOffset");
         }
@@ -75,8 +74,8 @@ final class GltfAccessorOps {
             int typeId = Fields.requiredInt(indices, "componentType");
             if (typeId != 5121 && typeId != 5123 && typeId != 5125) throw new IOException("Invalid sparse index type");
             int width = componentSize(typeId);
-            var idx = sparseView(indices, bufferViews, buffers, patches, width, width);
-            var val = sparseView(values, bufferViews, buffers, patches, packedStride, elementBytes);
+            var idx = sparseView(indices, bufferViews, patches, width, width);
+            var val = sparseView(values, bufferViews, patches, packedStride, elementBytes);
             int indexStart = idx.position();
             int previous = -1;
             for (int i = 0; i < patches; i++) {
@@ -121,9 +120,13 @@ final class GltfAccessorOps {
         };
     }
 
-    private static ByteBuffer sparseView(Map<String, Object> spec, List<Map<String, Object>> views,
-                                         List<byte[]> buffers, int count, int stride, int elementBytes) throws IOException {
-        var view = GltfBufferOps.resolveViewData(views, buffers, Fields.requiredInt(spec, "bufferView"));
+    private static ViewData viewAt(List<ViewData> views, int index) throws IOException {
+        if (index < 0 || index >= views.size()) throw new IOException("Invalid bufferView index " + index);
+        return views.get(index);
+    }
+
+    private static ByteBuffer sparseView(Map<String, Object> spec, List<ViewData> views, int count, int stride, int elementBytes) throws IOException {
+        var view = viewAt(views, Fields.requiredInt(spec, "bufferView"));
         int offset = Fields.numberAsInt(spec.get("byteOffset"), "sparse.byteOffset", 0);
         if (view.byteStride() != 0 || offset < 0) throw new IOException("Invalid sparse buffer view");
         ensureAccessorRangeFits(view.length(), offset, count, stride, elementBytes);

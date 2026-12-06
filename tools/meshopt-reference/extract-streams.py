@@ -42,3 +42,12 @@ with (args.destination / 'manifest.txt').open('w') as manifest:
             (args.destination / (stem + '.encoded')).write_bytes(encoded)
             (args.destination / (stem + '.raw')).write_bytes(data.raw)
             print(mode, count, stride, stem, file=manifest)
+            # Sequence benchmark uses the identical index values as the triangle benchmark.
+            if mode == 'TRIANGLES' and stride == 4:
+                seq = c.create_string_buffer(count * 5 + 5)
+                n = lib.meshopt_encodeIndexSequence(seq, len(seq), data, count)
+                assert n > 0
+                name = stem + '-sequence'
+                (args.destination / (name + '.encoded')).write_bytes(seq.raw[:n])
+                (args.destination / (name + '.raw')).write_bytes(data.raw)
+                print('INDICES', count, stride, name, file=manifest)

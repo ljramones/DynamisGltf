@@ -22,28 +22,31 @@ def build(commit, output):
 
         pom = source / "pom.xml"
         model = ElementTree.parse(pom).getroot()
-        artifact = model.findtext("{*}artifactId")
+        modules = [module.text for module in model.findall("{*}modules/{*}module")]
         development = model.findtext("{*}version")
         version = development.removesuffix("-SNAPSHOT")
         stamp = datetime.fromisoformat(model.findtext("{*}properties/{*}project.build.outputTimestamp"))
-        pom.write_text(pom.read_text().replace(f"<version>{development}</version>", f"<version>{version}</version>", 1))
+        for descriptor in [pom, *(source / module / "pom.xml" for module in modules)]:
+            descriptor.write_text(descriptor.read_text().replace(f"<version>{development}</version>", f"<version>{version}</version>"))
         subprocess.run(["mvn", "-B", "-ntp", "-DskipTests", "-Dnotimestamp=true", "clean", "package",
                         "org.apache.maven.plugins:maven-source-plugin:3.3.1:jar-no-fork",
                         "org.apache.maven.plugins:maven-javadoc-plugin:3.12.0:jar"], cwd=source, check=True)
 
-        stem = f"{artifact}-{version}"
-        location = f"repository/org/dynamisengine/{artifact}/{version}/{stem}"
-        files = {location + ".pom": pom.read_bytes()}
-        for suffix in (".jar", "-sources.jar", "-javadoc.jar"):
-            files[location + suffix] = (source / "target" / (stem + suffix)).read_bytes()
-        installer = f'''#!/bin/sh
-set -eu
-cd "$(dirname "$0")"
-base="{location}"
-exec mvn -N -B -ntp org.apache.maven.plugins:maven-install-plugin:3.2.0:install-file \\
-    "-Dfile=$base.jar" "-DpomFile=$base.pom" "-Dsources=$base-sources.jar" "-Djavadoc=$base-javadoc.jar" "$@"
-'''
-        files["install.sh"] = installer.encode()
+        stem = f"dynamis-gltf-{version}"
+        files = {}
+        installer = ['#!/bin/sh', 'set -eu', 'cd "$(dirname "$0")"']
+        for module in modules:
+            module_pom = source / module / "pom.xml"
+            name = ElementTree.parse(module_pom).getroot().findtext("{*}artifactId")
+            artifact = f"{name}-{version}"
+            location = f"repository/org/dynamisengine/{name}/{version}/{artifact}"
+            files[location + ".pom"] = module_pom.read_bytes()
+            for suffix in (".jar", "-sources.jar", "-javadoc.jar"):
+                files[location + suffix] = (source / module / "target" / (artifact + suffix)).read_bytes()
+            installer.extend([f'base="{location}"',
+                'mvn -N -B -ntp org.apache.maven.plugins:maven-install-plugin:3.2.0:install-file '
+                '"-Dfile=$base.jar" "-DpomFile=$base.pom" "-Dsources=$base-sources.jar" "-Djavadoc=$base-javadoc.jar" "$@"'])
+        files["install.sh"] = ("\n".join(installer) + "\n").encode()
         for name in ("LICENSE", "NOTICE"):
             files[name] = (source / name).read_bytes()
         output.mkdir(parents=True, exist_ok=True)

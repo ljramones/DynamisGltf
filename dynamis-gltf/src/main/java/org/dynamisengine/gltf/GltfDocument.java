@@ -38,12 +38,12 @@ public final class GltfDocument {
     private final List<Skin> skins;
     private final List<Animation> animations;
     private final List<Material> materials;
-    private final List<byte[]> buffers;
+    private final List<GltfBuffer> buffers;
     private final List<GltfAccessorOps.ViewData> views;
     private final int scene;
 
     GltfDocument(Map<String, Object> root, List<GltfAccessor> accessors,
-                 List<byte[]> buffers, List<GltfAccessorOps.ViewData> views) throws IOException {
+                 List<GltfBuffer> buffers, List<GltfAccessorOps.ViewData> views) throws IOException {
         this.source = root;
         this.buffers = List.copyOf(buffers);
         this.views = List.copyOf(views);
@@ -66,7 +66,7 @@ public final class GltfDocument {
 
     /** Returns a new read-only window on the resolved buffer, including embedded image data. */
     public ByteBuffer buffer(int index) {
-        return ByteBuffer.wrap(buffers.get(index)).asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN);
+        return buffers.get(index).readOnly().order(ByteOrder.LITTLE_ENDIAN);
     }
 
     public ByteBuffer bufferView(int index) {

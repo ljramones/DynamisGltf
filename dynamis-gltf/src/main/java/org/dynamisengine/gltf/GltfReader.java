@@ -82,16 +82,16 @@ public final class GltfReader {
                 if (!"2.0".equals(asset.get("version"))) throw new IOException("Unsupported glTF asset version");
             }
             var views = Fields.listOfObjects(root.getOrDefault("bufferViews", List.of()), "bufferViews");
-            GltfBufferOps.checkExtensions(root, views);
+            GltfBufferOps.checkExtensions(root);
             var buffers = GltfBufferOps.decodeBuffers(root, Objects.requireNonNullElse(resolver, NO_EXTERNAL), embedded, limits);
             var resolvedViews = new ArrayList<GltfAccessorOps.ViewData>(views.size());
-            for (int i = 0; i < views.size(); i++) resolvedViews.add(GltfBufferOps.resolveViewData(views, buffers, i));
+            long[] remaining = {limits.maxDecodedBytes()};
+            for (var buffer : buffers) if (buffer.bytes != null) remaining[0] -= buffer.length;
+            for (var view : views) resolvedViews.add(MeshoptView.resolve(view,buffers,remaining));
             var definitions = Fields.listOfObjects(root.getOrDefault("accessors", List.of()), "accessors");
             var accessors = new ArrayList<GltfAccessor>(definitions.size());
-            long[] remaining = {limits.maxDecodedBytes()};
-            for (byte[] buffer : buffers) remaining[0] -= buffer.length;
             for (int i = 0; i < definitions.size(); i++) {
-                accessors.add(GltfAccessorOps.readAccessor(definitions, views, buffers, i, limits, remaining));
+                accessors.add(GltfAccessorOps.readAccessor(definitions, resolvedViews, i, limits, remaining));
             }
             return new GltfDocument(root, accessors, buffers, resolvedViews);
         } catch (IllegalArgumentException ex) {

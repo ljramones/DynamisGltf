@@ -32,11 +32,14 @@ class ReaderValidationTest {
     @Test void compressionOnTinyViewReportsSource() throws IOException {
         rejects("view-codec", """
             {"bufferViews":[{"byteLength":12,"extensions":{"KHR_meshopt_compression":{}}}]}
-            """, "meshopt compression is not supported yet");
+            """, "Missing required field buffer");
     }
 
-    @Test void requiredCompressionReportsSource() throws IOException {
-        rejects("required-codec", "{\"extensionsRequired\":[\"EXT_meshopt_compression\"]}", "meshopt compression is not supported yet");
+    @Test void bothCompressionExtensionsAreRecognized() throws IOException {
+        for (String name : List.of("EXT_meshopt_compression","KHR_meshopt_compression")) {
+            var json = "{\"extensionsRequired\":[\"" + name + "\"]}";
+            assertEquals(0, GltfReader.read(java.nio.ByteBuffer.wrap(json.getBytes())).bufferViewCount());
+        }
     }
 
     @Test void metadataAtFirstDisallowedDepthReportsSource() throws IOException {
@@ -49,20 +52,15 @@ class ReaderValidationTest {
         LoaderLimits.rejectsPromptly(36, "bufferView range", () -> GltfBufferOps.checkViewRange(36, 100, 2147483600));
     }
 
-    @Test
-    void rejectsUnsupportedMeshoptViewBeforeAllocation() {
-        var view = java.util.Map.<String, Object>of("byteLength", 2_000_000_000, "extensions",
-            java.util.Map.of("KHR_meshopt_compression", java.util.Map.of()));
-        LoaderLimits.rejectsPromptly(0, "meshopt compression is not supported yet",
-            () -> GltfBufferOps.checkExtensions(java.util.Map.of(), List.of(view)));
-    }
-
-    @Test
-    void rejectsUnsupportedMeshoptExtensionBeforeDecode() {
-        var view = java.util.Map.<String, Object>of("byteLength", 2_000_000_000);
-        var root = java.util.Map.<String, Object>of("extensionsRequired", List.of("EXT_meshopt_compression"));
-        LoaderLimits.rejectsPromptly(0, "meshopt compression is not supported yet",
-            () -> GltfBufferOps.checkExtensions(root, List.of(view)));
+    @Test void tinyCompressedSourceCannotAllocateClaimedTwoGigabyteOutput() {
+        String json = """
+            {"extensionsRequired":["EXT_meshopt_compression"],
+             "buffers":[{"byteLength":1,"uri":"data:application/octet-stream;base64,oA=="},{"byteLength":2000000000}],
+             "bufferViews":[{"buffer":1,"byteLength":2000000000,"extensions":{"EXT_meshopt_compression":{
+             "buffer":0,"byteLength":1,"byteStride":4,"count":500000000,"mode":"ATTRIBUTES"}}}]}
+            """;
+        LoaderLimits.rejectsPromptly(json.length(), "Truncated meshoptimizer",
+                () -> GltfReader.read(java.nio.ByteBuffer.wrap(json.getBytes())));
     }
 
     @Test
