@@ -1,0 +1,5 @@
+DynamisGltf
+Copyright 2026 Larry Mitchell
+
+The glTF reader was extracted from MeshForge, licensed under Apache License 2.0.
+Khronos sample assets retain the attribution and licenses in each fixture directory.

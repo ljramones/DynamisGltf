@@ -6,10 +6,19 @@ it: MeshForge turns its meshes into `MeshData`, and Animis loads its skins and a
 
 It is a Layer 2 library, alongside MeshForge, Animis and DynamisCollision.
 
-## Status
+## Reading a document
 
-Not released yet. The reader is being extracted from MeshForge's glTF loader, together with its
-conformance tests, Khronos sample fixtures and hostile-input tests. The first release will be 1.0.0.
+```java
+var document = GltfReader.read(Path.of("model.glb"));
+var primitive = document.meshes().getFirst().primitives().getFirst();
+var positions = document.accessors().get(primitive.attributes().get("POSITION"));
+float x = positions.getFloat(0, 0);
+```
+
+Pass a `ResourceResolver` to read an external buffer from an archive. A path import resolves
+buffers beside the source file. Buffer and stream imports accept a resolver for the same URIs.
+The reader leaves the caller's buffer position intact. The caller owns the document stream,
+and the reader closes streams opened by the resolver.
 
 ## Scope
 
@@ -49,6 +58,10 @@ decompression.
 Releases ship as GitHub release assets, not on Maven Central. Each release has a Maven repository
 bundle (`dynamis-gltf-<version>-maven.zip`) with an `install.sh`, plus `SHA256SUMS`. Consumers download the
 bundle, check its pinned SHA-256 and run `install.sh`.
+
+Build from a release commit with `python3 scripts/release-bundle.py COMMIT OUTPUT_DIRECTORY`
+after installing the pinned Dynamis parent bundle used by CI. The script stages release
+coordinates in a temporary directory and emits the Maven ZIP and `SHA256SUMS`.
 
 ## License
 

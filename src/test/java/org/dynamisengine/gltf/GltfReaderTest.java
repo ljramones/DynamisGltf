@@ -25,9 +25,10 @@ class GltfReaderTest {
         byte[] bytes = Files.readAllBytes(path);
         var window = ByteBuffer.allocateDirect(bytes.length + 4);
         window.position(2).put(bytes).flip().position(2);
-        var fromBuffer = GltfReader.read(window.asReadOnlyBuffer(), resolver);
+        var input = window.asReadOnlyBuffer();
+        var fromBuffer = GltfReader.read(input, resolver);
         var fromStream = GltfReader.read(new ByteArrayInputStream(bytes), resolver);
-        assertEquals(2, window.position());
+        assertEquals(2, input.position());
         assertFalse(fromPath.meshes().isEmpty());
         assertFalse(fromPath.accessors().isEmpty());
         for (var doc : List.of(fromBuffer, fromStream)) {
