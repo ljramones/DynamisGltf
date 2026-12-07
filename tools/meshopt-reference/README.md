@@ -29,6 +29,12 @@ python3 tools/meshopt-reference/filters.py "$scalar" "$output/filters-v1.txt" --
 cmp "$output/filters-v1.txt" dynamis-meshopt-codec/src/test/resources/filters-v1.txt
 ```
 
-Run `benchmark.sh VIEWS OUTPUT.csv` under the shared M4 Max benchmark lock. The single-thread JMH rows decode real position, triangle and index-sequence streams into reusable caller-owned arrays. Divide the decoded byte length by mean nanoseconds per operation for decimal GB/s. The sequence row uses the same indices as the triangle row. Filter output uses scalar binary32 arithmetic on every JVM.
+Generate both format versions using the two Intel Sponza streams and the scalar native encoder:
+
+```sh
+python3 tools/meshopt-reference/benchmark-inputs.py "$scalar" "$views" "$bench" Sponza-cc-0 Sponza-cc-5
+```
+
+Run `benchmark.sh BENCH OUTPUT.csv` under the shared M4 Max benchmark lock. The single-thread JMH rows decode real position, triangle and index-sequence streams into reusable caller-owned arrays. Divide the decoded byte length by mean nanoseconds per operation for decimal GB/s. The sequence row uses the same indices as the triangle row. Filter output uses scalar binary32 arithmetic on every JVM.
 
 For exact MeshData equality use MeshForge's `tools/meshopt-ingest/CompareMeshData.java` with the compressed GLB and the output of `expand.py`. Check the raw attributes, indices, primitive/material ranges, morphs and bounds. The printed CRC is for regression tracking.

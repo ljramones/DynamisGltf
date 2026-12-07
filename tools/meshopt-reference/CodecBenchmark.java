@@ -12,7 +12,14 @@ import java.util.concurrent.TimeUnit;
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Threads(1)
 public class CodecBenchmark {
-    @Param({"Sponza-cc-0", "Sponza-cc-5", "Sponza-cc-5-sequence"})
+    @Param({
+        "positions-v0",
+        "positions-v1",
+        "triangles-v0",
+        "triangles-v1",
+        "sequence-v0",
+        "sequence-v1"
+    })
     public String stream;
 
     private byte[] encoded, destination;

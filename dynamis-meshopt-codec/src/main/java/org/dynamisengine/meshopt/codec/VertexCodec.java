@@ -51,23 +51,77 @@ final class VertexCodec {
         }
     }
 
+    private static final java.lang.invoke.VarHandle LONG =
+            java.lang.invoke.MethodHandles.byteArrayViewVarHandle(
+                    long[].class, java.nio.ByteOrder.LITTLE_ENDIAN);
+    private static final int[] TWO_BITS = new int[256];
+
+    static {
+        for (int b = 0; b < 256; b++)
+            for (int j = 0; j < 4; j++) TWO_BITS[b] |= ((b >>> (6 - 2 * j)) & 3) << (8 * j);
+    }
+
+    // Spread eight little-endian nibbles into eight bytes; sentinel slots are patched below.
+    private static long nibbles(int packed) {
+        long x = Integer.toUnsignedLong(packed);
+        x = (x | x << 16) & 0x0000ffff0000ffffL;
+        x = (x | x << 8) & 0x00ff00ff00ff00ffL;
+        return (x | x << 4) & 0x0f0f0f0f0f0f0f0fL;
+    }
+
     private static void unpack(Input in, byte[] out, int dest, int count, int[] widths) {
         int groups = (count + 15) / 16;
         int header = in.take((groups + 3) / 4);
         for (int g = 0; g < groups; g++, dest += 16) {
             int bits = widths[in.bytes[header + g / 4] >>> (2 * (g & 3)) & 3];
-            if (bits == 0) {
-                Arrays.fill(out, dest, dest + 16, (byte) 0);
-            } else if (bits == 8) {
-                System.arraycopy(in.bytes, in.take(16), out, dest, 16);
-            } else {
-                int fixed = in.take(bits * 2);
-                int mask = (1 << bits) - 1;
-                for (int i = 0; i < 16; i++) {
-                    int shift = bits == 1 ? i & 7 : 8 - bits - (i * bits & 7);
-                    int value = (in.bytes[fixed + i * bits / 8] >>> shift) & mask;
-                    out[dest + i] = value == mask ? in.bytes[in.take(1)] : (byte) value;
+            switch (bits) {
+                case 0 -> {
+                    LONG.set(out, dest, 0L);
+                    LONG.set(out, dest + 8, 0L);
                 }
+                case 8 -> System.arraycopy(in.bytes, in.take(16), out, dest, 16);
+                case 1 -> {
+                    int masks = ((short) HALF.get(in.bytes, in.take(2))) & 65535;
+                    LONG.set(out, dest, 0L);
+                    LONG.set(out, dest + 8, 0L);
+                    int literals = in.take(Integer.bitCount(masks));
+                    while (masks != 0) {
+                        out[dest + Integer.numberOfTrailingZeros(masks)] = in.bytes[literals++];
+                        masks &= masks - 1;
+                    }
+                }
+                case 2 -> {
+                    int p = (int) WORD.get(in.bytes, in.take(4));
+                    WORD.set(out, dest, TWO_BITS[p & 255]);
+                    WORD.set(out, dest + 4, TWO_BITS[(p >>> 8) & 255]);
+                    WORD.set(out, dest + 8, TWO_BITS[(p >>> 16) & 255]);
+                    WORD.set(out, dest + 12, TWO_BITS[p >>> 24]);
+                    // Put the 2-bit fields in vertex order, then select all 11 sentinels.
+                    p = ((p & 0x33333333) << 2) | ((p >>> 2) & 0x33333333);
+                    p = ((p & 0x0f0f0f0f) << 4) | ((p >>> 4) & 0x0f0f0f0f);
+                    int masks = p & (p >>> 1) & 0x55555555;
+                    int literals = in.take(Integer.bitCount(masks));
+                    while (masks != 0) {
+                        out[dest + (Integer.numberOfTrailingZeros(masks) >>> 1)] =
+                                in.bytes[literals++];
+                        masks &= masks - 1;
+                    }
+                }
+                case 4 -> {
+                    long p = (long) LONG.get(in.bytes, in.take(8));
+                    p = ((p & 0x0f0f0f0f0f0f0f0fL) << 4) | ((p >>> 4) & 0x0f0f0f0f0f0f0f0fL);
+                    LONG.set(out, dest, nibbles((int) p));
+                    LONG.set(out, dest + 8, nibbles((int) (p >>> 32)));
+                    long paired = p & (p >>> 1);
+                    long masks = paired & (paired >>> 2) & 0x1111111111111111L;
+                    int literals = in.take(Long.bitCount(masks));
+                    while (masks != 0) {
+                        out[dest + (Long.numberOfTrailingZeros(masks) >>> 2)] =
+                                in.bytes[literals++];
+                        masks &= masks - 1;
+                    }
+                }
+                default -> throw new AssertionError();
             }
         }
     }
