@@ -18,3 +18,4 @@ javac -cp "$cp" -processorpath "$cp" -processor org.openjdk.jmh.generators.Bench
     -d "$build" "$tool/CodecBenchmark.java"
 java -cp "$build:$cp" org.openjdk.jmh.Main CodecBenchmark -t 1 -f 2 -wi 5 -i 10 -w 1s -r 1s \
     -jvmArgsAppend "-Dcodec.corpus=$corpus" -rf csv -rff "$result" "$@"
+python3 "$tool/check-throughput.py" "$corpus" "$result"

@@ -50,7 +50,7 @@ with args.vectors.open('w') as out:
                         fmt = ('I' if suffix=='Exp' else ('b' if stride==4 else 'h') if suffix!='Color' else ('B' if stride==4 else 'H'))
                         a,b = (array.array(fmt, raw) for raw in outputs)
                         if suffix=='Exp':
-                            def ordered(bits): return (0x80000000-bits if bits>>31 else bits+0x80000000)
+                            def ordered(bits): return (0x80000000-(bits & 0x7fffffff) if bits>>31 else bits+0x80000000)
                             a,b = ([ordered(x) for x in seq] for seq in (a,b))
                         key=(kind,stride)
                         maxima[key]=max(maxima.get(key,0),max(abs(x-y) for x,y in zip(a,b)))
