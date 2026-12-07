@@ -1,7 +1,8 @@
+import org.dynamisengine.meshopt.codec.MeshoptCodec;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import org.dynamisengine.meshopt.codec.MeshoptCodec;
 
 /** Compare every element of a decoded view before applying a lossy filter. */
 class CompareStreams {
@@ -20,7 +21,8 @@ class CompareStreams {
             var actual = new byte[Math.multiplyExact(count, stride)];
             MeshoptCodec.decode(mode, encoded, 0, encoded.length, actual, 0, count, stride);
             int mismatch = Arrays.mismatch(actual, expected);
-            if (mismatch != -1) throw new AssertionError(fields[3] + " differs at byte " + mismatch);
+            if (mismatch != -1)
+                throw new AssertionError(fields[3] + " differs at byte " + mismatch);
             bytes += actual.length;
             views++;
         }

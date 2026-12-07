@@ -1,25 +1,33 @@
 package org.dynamisengine.meshopt.bench;
 
+import org.dynamisengine.meshopt.codec.MeshoptCodec;
+import org.openjdk.jmh.annotations.*;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
-import org.dynamisengine.meshopt.codec.MeshoptCodec;
-import org.openjdk.jmh.annotations.*;
 
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Threads(1)
 public class CodecBenchmark {
-    @Param({"Sponza-cc-0", "Sponza-cc-5", "Sponza-cc-5-sequence"}) public String stream;
+    @Param({"Sponza-cc-0", "Sponza-cc-5", "Sponza-cc-5-sequence"})
+    public String stream;
+
     private byte[] encoded, destination;
     private int count, stride;
     private MeshoptCodec.Mode mode;
 
-    @Setup public void setup() throws Exception {
+    @Setup
+    public void setup() throws Exception {
         var dir = Path.of(System.getProperty("codec.corpus"));
-        String[] row = Files.readAllLines(dir.resolve("manifest.txt")).stream()
-            .map(line -> line.split(" ")).filter(r -> r[3].equals(stream)).findFirst().orElseThrow();
+        String[] row =
+                Files.readAllLines(dir.resolve("manifest.txt")).stream()
+                        .map(line -> line.split(" "))
+                        .filter(r -> r[3].equals(stream))
+                        .findFirst()
+                        .orElseThrow();
         mode = MeshoptCodec.Mode.valueOf(row[0]);
         count = Integer.parseInt(row[1]);
         stride = Integer.parseInt(row[2]);
@@ -27,7 +35,8 @@ public class CodecBenchmark {
         destination = new byte[Math.multiplyExact(count, stride)];
     }
 
-    @Benchmark public byte[] decode() {
+    @Benchmark
+    public byte[] decode() {
         MeshoptCodec.decode(mode, encoded, 0, encoded.length, destination, 0, count, stride);
         return destination;
     }

@@ -1,8 +1,9 @@
 // Port of meshoptimizer v1.0 vertexcodec.cpp, MIT, Copyright 2016-2025 Arseny Kapoulkine.
 package org.dynamisengine.meshopt.codec;
 
-import java.util.Arrays;
 import static org.dynamisengine.meshopt.codec.MeshoptCodec.*;
+
+import java.util.Arrays;
 
 final class VertexCodec {
     static final int[][] BITS = {{0, 2, 4, 8}, {0, 1, 2, 4}, {1, 2, 4, 8}};
@@ -18,8 +19,9 @@ final class VertexCodec {
         int block = blockSize(stride);
         byte[] deltas = new byte[4 * block];
         int[] previous = new int[stride / 4];
-        for (int k = 0; k < previous.length; k++) previous[k] = (int) WORD.get(in.bytes, seed + 4 * k);
-        for (int offset = 0; offset < count;) {
+        for (int k = 0; k < previous.length; k++)
+            previous[k] = (int) WORD.get(in.bytes, seed + 4 * k);
+        for (int offset = 0; offset < count; ) {
             int n = Math.min(block, count - offset);
             int controls = in.take(channelBytes);
             for (int k = 0; k < stride; k += 4) {
@@ -34,7 +36,16 @@ final class VertexCodec {
                     }
                 }
                 int channel = version == 0 ? 0 : in.bytes[seed + stride + k / 4] & 255;
-                previous[k / 4] = apply(deltas, block, n, channel, previous[k / 4], dst, start + offset * stride + k, stride);
+                previous[k / 4] =
+                        apply(
+                                deltas,
+                                block,
+                                n,
+                                channel,
+                                previous[k / 4],
+                                dst,
+                                start + offset * stride + k,
+                                stride);
             }
             offset += n;
         }
@@ -61,7 +72,15 @@ final class VertexCodec {
         }
     }
 
-    private static int apply(byte[] d, int block, int n, int channel, int previous, byte[] dst, int pos, int stride) {
+    private static int apply(
+            byte[] d,
+            int block,
+            int n,
+            int channel,
+            int previous,
+            byte[] dst,
+            int pos,
+            int stride) {
         switch (channel & 3) {
             case 0 -> {
                 int a = previous, b = previous >>> 8, c = previous >>> 16, e = previous >>> 24;
@@ -86,8 +105,11 @@ final class VertexCodec {
             case 2 -> {
                 int rot = channel >>> 4;
                 for (int i = 0; i < n; i++, pos += stride) {
-                    int delta = (d[i] & 255) | (d[i + block] & 255) << 8
-                            | (d[i + 2 * block] & 255) << 16 | d[i + 3 * block] << 24;
+                    int delta =
+                            (d[i] & 255)
+                                    | (d[i + block] & 255) << 8
+                                    | (d[i + 2 * block] & 255) << 16
+                                    | d[i + 3 * block] << 24;
                     previous ^= Integer.rotateRight(delta, rot);
                     WORD.set(dst, pos, previous);
                 }

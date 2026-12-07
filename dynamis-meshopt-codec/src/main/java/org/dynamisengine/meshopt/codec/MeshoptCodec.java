@@ -7,66 +7,111 @@ import java.util.Objects;
 
 /** Lossless meshoptimizer vertex, triangle and index-sequence streams in little-endian order. */
 public final class MeshoptCodec {
-    public enum Mode { ATTRIBUTES, TRIANGLES, INDICES }
+    public enum Mode {
+        ATTRIBUTES,
+        TRIANGLES,
+        INDICES
+    }
 
-    static final VarHandle WORD = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
-    static final VarHandle HALF = MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.LITTLE_ENDIAN);
+    static final VarHandle WORD =
+            MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
+    static final VarHandle HALF =
+            MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.LITTLE_ENDIAN);
 
     private MeshoptCodec() {}
 
-    /** Allocates a destination after checking the declared layout against the minimum encoded length. */
-    public static byte[] decode(Mode mode, byte[] source, int offset, int length, int count, int stride) {
-        int size = decodedSize(mode,count,stride);
-        range(source.length,offset,length);
+    /**
+     * Allocates a destination after checking the declared layout against the minimum encoded
+     * length.
+     */
+    public static byte[] decode(
+            Mode mode, byte[] source, int offset, int length, int count, int stride) {
+        int size = decodedSize(mode, count, stride);
+        range(source.length, offset, length);
         if (length == 0) throw malformed();
         int header = source[offset] & 255;
         int version = header & 1;
-        long minimum = switch (mode) {
-            case INDICES -> 5L + count;
-            case TRIANGLES -> 17L + count / 3;
-            case ATTRIBUTES -> {
-                int block = VertexCodec.blockSize(stride);
-                long blocks = (count + (long)block - 1) / block;
-                int channels = version == 0 ? 0 : stride / 4;
-                long controls = version == 0 ? ((count+63L)/64)*stride : blocks*channels;
-                yield 1L + Math.max(stride+channels,version == 0 ? 32 : 24) + controls;
-            }
-        };
+        long minimum =
+                switch (mode) {
+                    case INDICES -> 5L + count;
+                    case TRIANGLES -> 17L + count / 3;
+                    case ATTRIBUTES -> {
+                        int block = VertexCodec.blockSize(stride);
+                        long blocks = (count + (long) block - 1) / block;
+                        int channels = version == 0 ? 0 : stride / 4;
+                        long controls =
+                                version == 0 ? ((count + 63L) / 64) * stride : blocks * channels;
+                        yield 1L + Math.max(stride + channels, version == 0 ? 32 : 24) + controls;
+                    }
+                };
         if (length < minimum) throw new IllegalArgumentException("Truncated meshoptimizer stream");
-        int expected = switch (mode) { case ATTRIBUTES -> 0xa0; case TRIANGLES -> 0xe0; case INDICES -> 0xd0; };
+        int expected =
+                switch (mode) {
+                    case ATTRIBUTES -> 0xa0;
+                    case TRIANGLES -> 0xe0;
+                    case INDICES -> 0xd0;
+                };
         if ((header & 0xfe) != expected) throw malformed();
         byte[] destination = new byte[size];
-        decode(mode,source,offset,length,destination,0,count,stride);
+        decode(mode, source, offset, length, destination, 0, count, stride);
         return destination;
     }
 
     /** Decodes one complete stream. Input and output windows must be disjoint. */
-    public static void decode(Mode mode, byte[] source, int offset, int length, byte[] destination,
-                              int destinationOffset, int count, int stride) {
+    public static void decode(
+            Mode mode,
+            byte[] source,
+            int offset,
+            int length,
+            byte[] destination,
+            int destinationOffset,
+            int count,
+            int stride) {
         Objects.requireNonNull(mode);
         int size = decodedSize(mode, count, stride);
         range(source.length, offset, length);
         range(destination.length, destinationOffset, size);
-        if (source == destination && offset < destinationOffset + size && destinationOffset < offset + length)
+        if (source == destination
+                && offset < destinationOffset + size
+                && destinationOffset < offset + length)
             throw new IllegalArgumentException("Overlapping codec windows");
         if (length == 0) throw malformed();
         int header = source[offset] & 255;
-        int type = switch (mode) { case ATTRIBUTES -> 0xa0; case TRIANGLES -> 0xe0; case INDICES -> 0xd0; };
-        if ((header & 0xfe) != type) throw new IllegalArgumentException("Unsupported meshoptimizer stream header");
+        int type =
+                switch (mode) {
+                    case ATTRIBUTES -> 0xa0;
+                    case TRIANGLES -> 0xe0;
+                    case INDICES -> 0xd0;
+                };
+        if ((header & 0xfe) != type)
+            throw new IllegalArgumentException("Unsupported meshoptimizer stream header");
         int version = header & 1;
         var input = new Input(source, offset + 1, offset + length);
         switch (mode) {
-            case ATTRIBUTES -> VertexCodec.decode(input, destination, destinationOffset, count, stride, version);
-            case INDICES -> IndexCodec.sequence(input, destination, destinationOffset, count, stride);
-            case TRIANGLES -> IndexCodec.triangles(input, destination, destinationOffset, count, stride, version);
+            case ATTRIBUTES ->
+                    VertexCodec.decode(
+                            input, destination, destinationOffset, count, stride, version);
+            case INDICES ->
+                    IndexCodec.sequence(input, destination, destinationOffset, count, stride);
+            case TRIANGLES ->
+                    IndexCodec.triangles(
+                            input, destination, destinationOffset, count, stride, version);
         }
         if (input.position != input.end) throw malformed();
     }
 
-    /** Encodes little-endian elements. Triangle streams preserve winding and may rotate a triangle's first index. */
+    /**
+     * Encodes little-endian elements. Triangle streams preserve winding and may rotate a triangle's
+     * first index.
+     */
     public static byte[] encode(Mode mode, byte[] raw, int stride, int version, int level) {
         Objects.requireNonNull(mode);
-        if (version < 0 || version > 1 || level < 0 || level > 3 || stride <= 0 || raw.length % stride != 0)
+        if (version < 0
+                || version > 1
+                || level < 0
+                || level > 3
+                || stride <= 0
+                || raw.length % stride != 0)
             throw new IllegalArgumentException("Invalid meshoptimizer encoding parameters");
         decodedSize(mode, raw.length / stride, stride);
         return switch (mode) {
@@ -77,8 +122,11 @@ public final class MeshoptCodec {
     }
 
     static int decodedSize(Mode mode, int count, int stride) {
-        boolean valid = mode == Mode.ATTRIBUTES ? stride > 0 && stride <= 256 && stride % 4 == 0
-                : (stride == 2 || stride == 4) && (mode != Mode.TRIANGLES || count % 3 == 0);
+        boolean valid =
+                mode == Mode.ATTRIBUTES
+                        ? stride > 0 && stride <= 256 && stride % 4 == 0
+                        : (stride == 2 || stride == 4)
+                                && (mode != Mode.TRIANGLES || count % 3 == 0);
         if (!valid || count < 0 || (long) count * stride > Integer.MAX_VALUE)
             throw new IllegalArgumentException("Invalid meshoptimizer count or stride");
         return count * stride;

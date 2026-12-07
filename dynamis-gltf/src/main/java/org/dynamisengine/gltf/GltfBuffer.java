@@ -4,7 +4,9 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Physical buffer, or a meshopt fallback buffer whose decoded windows are materialized on demand. */
+/**
+ * Physical buffer, or a meshopt fallback buffer whose decoded windows are materialized on demand.
+ */
 final class GltfBuffer {
     final int length;
     final byte[] bytes;
@@ -17,12 +19,15 @@ final class GltfBuffer {
         this.bytes = bytes;
     }
 
-    void add(int offset, byte[] data) { parts.add(new Part(offset,data)); }
+    void add(int offset, byte[] data) {
+        parts.add(new Part(offset, data));
+    }
 
     ByteBuffer readOnly() {
         if (bytes != null) return ByteBuffer.wrap(bytes).asReadOnlyBuffer();
         byte[] result = new byte[length];
-        for (var part : parts) System.arraycopy(part.bytes(),0,result,part.offset(),part.bytes().length);
+        for (var part : parts)
+            System.arraycopy(part.bytes(), 0, result, part.offset(), part.bytes().length);
         return ByteBuffer.wrap(result).asReadOnlyBuffer();
     }
 }
