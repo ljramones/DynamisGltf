@@ -56,4 +56,3 @@ with args.vectors.open('w') as out:
                         maxima[key]=max(maxima.get(key,0),max(abs(x-y) for x,y in zip(a,b)))
 for (kind,stride),value in maxima.items():
     print(kind, stride, value, 'ULPs' if kind=='EXPONENTIAL' else 'quantization steps')
-

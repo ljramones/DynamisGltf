@@ -41,13 +41,13 @@ for line in (args.corpus/'manifest.txt').read_text().splitlines():
                 # Reference triangle streams may cyclically rotate each oriented triangle.
                 expected=c.create_string_buffer(len(raw))
                 assert decode(expected,count,stride,dst,n)==0
-                if actual.raw!=expected.raw:
+                result=actual.raw
+                if result!=expected.raw:
                     for i in range(0,len(raw),3*stride):
                         tri=raw[i:i+3*stride]
-                        assert any(actual.raw[i:i+3*stride]==tri[r:]+tri[:r] for r in (0,stride,2*stride))
+                        assert any(result[i:i+3*stride]==tri[r:]+tri[:r] for r in (0,stride,2*stride))
             else:
                 assert actual.raw==raw, (name,version,level)
             ratio=n/len(encoded)
             assert abs(ratio-1)<=0.05, (name,version,level,ratio)
             print(name,mode,version,level,n,len(encoded),f'{ratio:.7f}',flush=True)
-
